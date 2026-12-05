@@ -46,3 +46,13 @@ jobs:
           name: informes-pruebas-${{ github.sha }}
           path: reports/
           retention-days: 14
+
+      - name: Empaquetar una vez
+        run: zip -r agora-${{ github.sha }}.zip app requirements.txt
+
+      - name: Subir paquete como artefacto
+        uses: actions/upload-artifact@v7
+        with:
+          name: paquete-${{ github.sha }}
+          path: agora-${{ github.sha }}.zip
+          retention-days: 14
