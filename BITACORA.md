@@ -51,7 +51,14 @@ Evaluación inicial según el modelo de madurez de [docs/proyecto/rubrica-format
   - **Qué pasaría con un solo commit gigante:** `git bisect` solo señalaría ese bloque masivo y tocaría depurar a mano cientos de líneas/archivos. Con commits pequeños y atómicos, el diff culpable tiene solo 3 líneas y la causa es inmediata.
 - **Aprendizaje / duda para la sesión:** Aunque el proyecto ya tiene pruebas y CI básico, todavía carece de protección en `main`, artefacto inmutable y despliegue automatizado; además, versionar scripts y configuración junto al código permite que el repositorio sea la única fuente de verdad.
 
-## Semana 2
+### Semana 2 · 2026-12-05
+- **Nivel alcanzado:** intermedio
+- **Protección de `main`:** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/settings/rules (exige PR, check `commit-stage` y bloquea *force push*)
+- **PR rojo (cerrado):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/2
+- **PR verde (fusionado):** <pega aquí la URL de tu PR de Tacos de suadero>
+- **Flujo de ramas elegido y por qué:** <ej. GitHub Flow: ramas cortas desde `main` con PR y CI obligatorio; descarté Gitflow porque añade complejidad innecesaria para un servicio pequeño / trabajo individual>
+- **Fallo que el pipeline detectó y cómo lo leí:** <pega aquí la línea de `FAILED` / `assert` del log de pytest del PR rojo y explica brevemente por qué falló>
+- **Aprendizaje / duda para la sesión:** <qué te llevaste de proteger `main`, leer logs reales, `flake8` y compilación única>
 
 ## Semana 3
 
