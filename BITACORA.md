@@ -42,7 +42,7 @@ Evaluación inicial según el modelo de madurez de [docs/proyecto/rubrica-format
 
 ### Semana 1 · 2026-12-01
 - **Nivel alcanzado:** intermedio (entorno local, diagnóstico de madurez, PR de registro y laboratorio de `git bisect`)
-- **PR:** *(agregar enlace al abrir el PR de `semana-01/registro` → `main`)*
+- **PR:** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/1
 - **Run del pipeline:** *(agregar enlace al run en verde de `CI - fase de commit` en Actions)*
 - **Decisión técnica de la semana:** Configurar entorno local en Windows con `.venv` aislado y usar ramas por semana (`semana-01/registro`) con Pull Request hacia `main` dentro del fork, descartando trabajar directamente sobre `main` para entrenar el flujo profesional desde el día 1.
 - **Un fallo que el pipeline / herramienta detectó y cómo lo leímos:** En el laboratorio de `git bisect` (`scripts/lab_bisect.sh`), partiendo de `v1.0` (bueno) hasta `HEAD` (roto), la búsqueda binaria encontró el error en **3 pasos**:
@@ -51,14 +51,17 @@ Evaluación inicial según el modelo de madurez de [docs/proyecto/rubrica-format
   - **Qué pasaría con un solo commit gigante:** `git bisect` solo señalaría ese bloque masivo y tocaría depurar a mano cientos de líneas/archivos. Con commits pequeños y atómicos, el diff culpable tiene solo 3 líneas y la causa es inmediata.
 - **Aprendizaje / duda para la sesión:** Aunque el proyecto ya tiene pruebas y CI básico, todavía carece de protección en `main`, artefacto inmutable y despliegue automatizado; además, versionar scripts y configuración junto al código permite que el repositorio sea la única fuente de verdad.
 
+## Semana 2
+
 ### Semana 2 · 2026-12-05
 - **Nivel alcanzado:** intermedio
 - **Protección de `main`:** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/settings/rules (exige PR, check `commit-stage` y bloquea *force push*)
 - **PR rojo (cerrado):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/2
-- **PR verde (fusionado):** <pega aquí la URL de tu PR de Tacos de suadero>
-- **Flujo de ramas elegido y por qué:** <ej. GitHub Flow: ramas cortas desde `main` con PR y CI obligatorio; descarté Gitflow porque añade complejidad innecesaria para un servicio pequeño / trabajo individual>
-- **Fallo que el pipeline detectó y cómo lo leí:** <pega aquí la línea de `FAILED` / `assert` del log de pytest del PR rojo y explica brevemente por qué falló>
-- **Aprendizaje / duda para la sesión:** <qué te llevaste de proteger `main`, leer logs reales, `flake8` y compilación única>
+- **PR verde — producto y prueba (fusionado):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/3
+- **PR compilación única (fusionado):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/4
+- **Flujo de ramas elegido y por qué:** GitHub Flow (ramas cortas desde `main` por cada cambio → Pull Request con check `commit-stage` obligatorio → fusión a `main`). Se descartó Gitflow porque añade ramas permanentes (`develop`, `release`) innecesarias para un servicio pequeño y trabajo individual orientado a entrega continua.
+- **Fallo que el pipeline detectó y cómo lo leí:** En el PR rojo (`#2`), al cambiar `/health` en `app/main.py`, el check `commit-stage` falló y GitHub deshabilitó el botón de merge. En el log de Actions, `Error: Process completed with exit code 1.` solo indica el paso fallido; la causa real estaba arriba en el reporte de `pytest` (`FAILED tests/api/test_api.py::test_health_endpoint_returns_ok`, donde `assert response.json() == {"status": "ok"}` falló al recibir `{"status": "falla"}`). Además, antes del PR verde (`#3`), correr `flake8` en local detectó 3 errores PEP 8 (`E302`, `E303`, `W292`) en `tests/unit/test_products.py` que se corrigieron antes de subir el código.
+- **Aprendizaje / duda para la sesión:** Proteger `main` en la plataforma evita fusiones rotas de forma automática; verificar siempre que el PR apunte al propio fork y no al repo padre; leer la causa real en los logs de pruebas por encima del `exit code 1`; y aplicar compilación única para que GitHub Actions genere y publique automáticamente el artefacto `paquete-<sha>` solo cuando el pipeline pasa en verde.
 
 ## Semana 3
 
