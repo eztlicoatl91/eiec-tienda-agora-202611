@@ -35,7 +35,7 @@ def _raise_http(error: CartError) -> None:
 @app.get("/health")
 def health() -> dict[str, str]:
     """Endpoint de smoke test: confirma que la API responde."""
-    return {"status": "fail"}
+    return {"status": "falla"}
 
 
 @app.get("/version")
