@@ -74,3 +74,12 @@ def test_discount_code_applied_when_flag_is_on(client, monkeypatch):
     response = client.get(f"/carts/{cart_id}/total", params={"code": "AGORA10"})
 
     assert response.json()["total"] == 81.0
+
+
+def test_products_count_endpoint_returns_total(client):
+    catalog = client.get("/products").json()
+
+    response = client.get("/products/count")
+
+    assert response.status_code == 200
+    assert response.json() == {"count": len(catalog)}
