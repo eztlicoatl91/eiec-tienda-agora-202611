@@ -1,6 +1,4 @@
-# Fase de commit (Tema 4): lint + pruebas + informes, en cada push y Pull Request.
-# Es el pipeline mínimo con el que arranca el curso. En las semanas siguientes
-# se amplía con las plantillas de pipelines/github-actions/.
+# Fase de commit (Tema 4 y Tema 5): lint -> unit y api en paralelo con informes JUnit -> empaquetado único.
 name: CI - fase de commit
 
 on:
@@ -14,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  commit-stage:
+  lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,19 +31,101 @@ jobs:
       - name: Análisis estático (flake8)
         run: flake8 app tests
 
-      - name: Pruebas unitarias y de API con cobertura
-        run: |
-          python -m pytest -q \
-            --junitxml=reports/junit.xml \
-            --cov=app --cov-report=term-missing --cov-report=xml:reports/coverage.xml
+  unit:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v7
 
-      - name: Publicar informes como artefacto
+      - name: Preparar Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Pruebas unitarias con informe JUnit y cobertura
+        run: |
+          python -m pytest -q -m unit \
+            --junitxml=reports/unit.xml \
+            --cov=app --cov-report=term-missing --cov-report=xml:reports/coverage-unit.xml
+
+      - name: Resumen JUnit (unit) en el run
+        if: always()
+        run: |
+          python - << 'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          root = ET.parse("reports/unit.xml").getroot()
+          ts = root if root.tag == "testsuite" else root.find("testsuite")
+          print("### Pruebas unitarias (JUnit)")
+          print("| Pruebas | Fallos | Errores | Omitidas | Tiempo (s) |")
+          print("|---|---|---|---|---|")
+          print(f"| {ts.attrib['tests']} | {ts.attrib['failures']} | {ts.attrib['errors']} | {ts.attrib['skipped']} | {ts.attrib['time']} |")
+          EOF
+
+      - name: Publicar informe unitario como artefacto
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: informes-pruebas-${{ github.sha }}
+          name: informe-unit-${{ github.sha }}
           path: reports/
           retention-days: 14
+
+  api:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v7
+
+      - name: Preparar Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Pruebas de API con informe JUnit y cobertura
+        run: |
+          python -m pytest -q -m api \
+            --junitxml=reports/api.xml \
+            --cov=app --cov-report=term-missing --cov-report=xml:reports/coverage-api.xml
+
+      - name: Resumen JUnit (api) en el run
+        if: always()
+        run: |
+          python - << 'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          root = ET.parse("reports/api.xml").getroot()
+          ts = root if root.tag == "testsuite" else root.find("testsuite")
+          print("### Pruebas de API (JUnit)")
+          print("| Pruebas | Fallos | Errores | Omitidas | Tiempo (s) |")
+          print("|---|---|---|---|---|")
+          print(f"| {ts.attrib['tests']} | {ts.attrib['failures']} | {ts.attrib['errors']} | {ts.attrib['skipped']} | {ts.attrib['time']} |")
+          EOF
+
+      - name: Publicar informe de API como artefacto
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: informe-api-${{ github.sha }}
+          path: reports/
+          retention-days: 14
+
+  commit-stage:
+    needs: [unit, api]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v7
 
       - name: Empaquetar una vez
         run: zip -r agora-${{ github.sha }}.zip app requirements.txt
