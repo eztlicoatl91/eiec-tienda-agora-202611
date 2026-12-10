@@ -21,3 +21,8 @@ def get_product(product_id: int) -> dict[str, Any] | None:
         if product["id"] == product_id:
             return product
     return None
+
+
+def count_products() -> int:
+    """Devuelve el número total de productos del catálogo."""
+    return len(PRODUCTS)

@@ -1,6 +1,6 @@
 import pytest
 
-from app.products import get_product, list_products
+from app.products import count_products, get_product, list_products
 
 pytestmark = pytest.mark.unit
 
@@ -29,3 +29,7 @@ def test_get_product_returns_tacos_de_suadero():
     assert product["name"] == "Tacos de suadero"
     assert product["price"] == 20.10
     assert product["stock"] == 30
+
+
+def test_count_products_matches_catalog_length():
+    assert count_products() == len(list_products())

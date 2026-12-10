@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.cart import CartError, CartStore, cart_total
 from app.config import get_environment, is_enabled
-from app.products import get_product, list_products
+from app.products import count_products, get_product, list_products
 from app.version import API_NAME, get_commit, get_version
 
 app = FastAPI(
@@ -53,6 +53,12 @@ def version() -> dict[str, str]:
 def products() -> list[dict]:
     """Devuelve el catálogo de productos."""
     return list_products()
+
+
+@app.get("/products/count")
+def products_count() -> dict[str, int]:
+    """Devuelve la cantidad total de productos del catálogo."""
+    return {"count": count_products()}
 
 
 @app.get("/products/{product_id}")
