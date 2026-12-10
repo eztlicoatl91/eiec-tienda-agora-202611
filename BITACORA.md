@@ -65,6 +65,16 @@ Evaluación inicial según el modelo de madurez de [docs/proyecto/rubrica-format
 
 ## Semana 3
 
+### Semana 3 · 2026-12-09
+- **Nivel alcanzado:** intermedio
+- **PR historia H1 (`GET /products/count`):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/6
+- **PR pipeline paralelo e informes JUnit:** <PEGAR_ENLACE_PR_PIPELINE>
+- **Run del pipeline (con informes JUnit publicados):** <PEGAR_ENLACE_RUN_ACTIONS>
+- **Promesa nueva de la API y pruebas que la protegen:** la API ahora promete devolver en `GET /products/count` el total actualizado del catálogo en formato `{"count": N}` con HTTP `200`. La protegen dos pruebas en distintos niveles de la pirámide: `test_count_products_matches_catalog_length` (`unit`, en `tests/unit/test_products.py`) sobre `count_products()` y `test_products_count_endpoint_returns_total` (`api`, en `tests/api/test_api.py`) sobre el contrato HTTP. Ambas comparan dinámicamente contra la longitud del catálogo en lugar de fijar `4` para evitar pruebas frágiles.
+- **Decisión técnica de la semana:** (1) Declarar `@app.get("/products/count")` antes de `@app.get("/products/{product_id}")` en `app/main.py` porque FastAPI evalúa rutas en orden y la ruta dinámica capturaría `"count"` devolviendo `422`. (2) Dividir `.github/workflows/ci.yml` en `lint` → `unit` y `api` en paralelo (publicando `reports/unit.xml` y `reports/api.xml` como artefactos y tablas en `$GITHUB_STEP_SUMMARY`) y cerrar con `commit-stage` (`needs: [unit, api]`) para mantener la compilación única (`agora-<sha>.zip`) sin romper el check obligatorio de la protección de `main`.
+- **Un fallo que el pipeline / herramienta detectó y cómo lo leí:** en la fase roja de TDD, `pytest -m unit` falló con `ImportError` (aún no existía `count_products`) y `pytest -m api` devolvió `422` en lugar de `200`, confirmando que `/products/{product_id}` intentaba parsear `"count"` como entero. Además, `flake8 app tests` en local detectó 6 errores PEP 8 (`F811` por imports duplicados en `tests/unit/test_products.py`, `W293` por espacios en una línea en blanco en `app/main.py` y `W292` por falta de salto de línea final en 3 archivos), corregidos antes del commit.
+- **Aprendizaje / duda para la sesión:** separar las baterías con marcadores (`-m unit` y `-m api`) permite paralelizar la fase de commit y entregar informes JUnit legibles directamente en el resumen del run; además, diseñar aserciones sin acoplarse a datos exactos del catálogo reduce la fragilidad de las pruebas. Queda como puente a la semana 4 activar un *quality gate* de cobertura para evitar PRs con código sin probar.
+
 ## Semana 4 · Retrospectiva del bloque I
 
 ## Semana 5
