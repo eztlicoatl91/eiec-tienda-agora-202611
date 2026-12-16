@@ -18,11 +18,11 @@ Evaluación inicial según el modelo de madurez de [docs/proyecto/rubrica-format
 
 | Dimensión | Nivel sem 1 | Nivel sem 4 | Nivel sem 8 | Evidencia |
 |---|---|---|---|---|
-| Construcción e integración | 0 (Repetible) |  |  | Cuenta con `Makefile`, `Dockerfile` y workflow mínimo `.github/workflows/ci.yml`, pero `main` aún no está protegida ni bloquea merges con fallos. |
-| Entornos y despliegue | -1 (Regresivo) |  |  | No existe despliegue automatizado ni entornos de staging/producción activos; la API solo se levanta localmente (`uvicorn` / `docker-compose.yml`). |
-| Gestión de versiones | 0 (Repetible) |  |  | Código versionado en Git y endpoint `/version` (`app/version.py`), pero `APP_VERSION` (`0.1.0`) y `GIT_SHA` (`local`) son valores manuales/por defecto sin artefacto inmutable publicado por commit. |
-| Pruebas | 1 (Consistente) |  |  | 30 pruebas automáticas (21 unitarias + 9 de API) ejecutadas en cada cambio por `.github/workflows/ci.yml` con reportes `junit.xml` y `coverage.xml`; faltan *quality gates* y *smoke tests* post-despliegue. |
-| Configuración y datos | 0 (Repetible) |  |  | `app/config.py` lee `APP_ENV` y feature flags (`FEATURE_*`) del entorno, pero aún no hay configuración separada por entorno real ni gestión de secretos; estado en memoria (`CartStore`). |
+| Construcción e integración | 0 (Repetible) | 1 (Consistente) |  | Sem 1: `Makefile`, `Dockerfile` y CI mínimo sin protección en `main`. Sem 4: `main` protegida (exige PR y `commit-stage`, bloquea *force push*) y CI paralelo (`lint` → `unit`/`api` → `commit-stage`) con feedback < 2 min (`#2`, `#4`, `#7`). |
+| Entornos y despliegue | -1 (Regresivo) | -1 (Regresivo) |  | Sin cambios en Bloque I: aún no existe despliegue automatizado ni entornos de staging/producción activos; la API solo se levanta localmente (se aborda en Bloque II). |
+| Gestión de versiones | 0 (Repetible) | 1 (Consistente) |  | Sem 1: `APP_VERSION` y `GIT_SHA` manuales sin artefacto por commit. Sem 4: compilación única en CI generando artefacto `paquete-<sha>` (`agora-<sha>.zip`) trazable a cada commit (`#4`, `#7`). |
+| Pruebas | 1 (Consistente) | 2 (Gestionado cuantitativamente) |  | Sem 1: 30 pruebas automáticas sin *quality gates*. Sem 4: 37 pruebas (`unit` + `api` en paralelo) con informes JUnit en `$GITHUB_STEP_SUMMARY` y *quality gate* activo en PR (cobertura ≥ 95 %, actualmente 100 % en `app/`, + Ruff estricto; `#6`, `#7`, `#9`). |
+| Configuración y datos | 0 (Repetible) | 0 (Repetible) |  | Sin cambios en Bloque I: `app/config.py` lee `APP_ENV` y `FEATURE_*` del entorno local y el estado sigue en memoria (`CartStore`); gestión de secretos y entornos reales queda para Bloque II. |
 
 ---
 
@@ -68,14 +68,34 @@ Evaluación inicial según el modelo de madurez de [docs/proyecto/rubrica-format
 ### Semana 3 · 2026-12-09
 - **Nivel alcanzado:** intermedio
 - **PR historia H1 (`GET /products/count`):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/6
-- **PR pipeline paralelo e informes JUnit:** <PEGAR_ENLACE_PR_PIPELINE>
-- **Run del pipeline (con informes JUnit publicados):** <PEGAR_ENLACE_RUN_ACTIONS>
+- **PR pipeline paralelo e informes JUnit:** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/7
+- **Run del pipeline (con informes JUnit publicados):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/actions/runs/48455473602
 - **Promesa nueva de la API y pruebas que la protegen:** la API ahora promete devolver en `GET /products/count` el total actualizado del catálogo en formato `{"count": N}` con HTTP `200`. La protegen dos pruebas en distintos niveles de la pirámide: `test_count_products_matches_catalog_length` (`unit`, en `tests/unit/test_products.py`) sobre `count_products()` y `test_products_count_endpoint_returns_total` (`api`, en `tests/api/test_api.py`) sobre el contrato HTTP. Ambas comparan dinámicamente contra la longitud del catálogo en lugar de fijar `4` para evitar pruebas frágiles.
 - **Decisión técnica de la semana:** (1) Declarar `@app.get("/products/count")` antes de `@app.get("/products/{product_id}")` en `app/main.py` porque FastAPI evalúa rutas en orden y la ruta dinámica capturaría `"count"` devolviendo `422`. (2) Dividir `.github/workflows/ci.yml` en `lint` → `unit` y `api` en paralelo (publicando `reports/unit.xml` y `reports/api.xml` como artefactos y tablas en `$GITHUB_STEP_SUMMARY`) y cerrar con `commit-stage` (`needs: [unit, api]`) para mantener la compilación única (`agora-<sha>.zip`) sin romper el check obligatorio de la protección de `main`.
 - **Un fallo que el pipeline / herramienta detectó y cómo lo leí:** en la fase roja de TDD, `pytest -m unit` falló con `ImportError` (aún no existía `count_products`) y `pytest -m api` devolvió `422` en lugar de `200`, confirmando que `/products/{product_id}` intentaba parsear `"count"` como entero. Además, `flake8 app tests` en local detectó 6 errores PEP 8 (`F811` por imports duplicados en `tests/unit/test_products.py`, `W293` por espacios en una línea en blanco en `app/main.py` y `W292` por falta de salto de línea final en 3 archivos), corregidos antes del commit.
 - **Aprendizaje / duda para la sesión:** separar las baterías con marcadores (`-m unit` y `-m api`) permite paralelizar la fase de commit y entregar informes JUnit legibles directamente en el resumen del run; además, diseñar aserciones sin acoplarse a datos exactos del catálogo reduce la fragilidad de las pruebas. Queda como puente a la semana 4 activar un *quality gate* de cobertura para evitar PRs con código sin probar.
 
 ## Semana 4 · Retrospectiva del bloque I
+
+### Semana 4 · 2026-12-15
+- **Nivel alcanzado:** intermedio (`Quality gate` con umbral de cobertura, cobertura de `app/main.py` al 100 %, `.github/CODEOWNERS` y Ruff en `pyproject.toml`)
+- **PR quality gate, pruebas, CODEOWNERS y Ruff:** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/9
+- **Workflow `Quality gate` (ejecuciones y tabla de cobertura):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/actions/workflows/quality.yml
+- **Cobertura antes y después:**
+  - **Antes:** `app/main.py` al **88 %** (7 líneas sin cubrir a propósito: `70`, `82–85` y `105–106`) y **95 % total** (`126/133` sentencias, 33 pruebas).
+  - **Después:** `app/main.py` al **100 %** y **100 % total** (`133/133` sentencias, 37 pruebas) tras agregar en `tests/api/test_api.py` las pruebas `test_product_detail_returns_product_when_found`, `test_get_cart_returns_items`, `test_get_missing_cart_returns_404` y `test_get_total_for_missing_cart_returns_404`.
+- **Decisiones técnicas de la semana:**
+  1. Fijar `COVERAGE_MIN: "95"` en `.github/workflows/quality.yml` (en lugar del `90` por defecto de la plantilla o un `100` rígido): eleva el listón tras llegar al 100 % sin volver frágil el pipeline ante código defensivo futuro.
+  2. Incorporar **Ruff** (`ruff==0.17.7`, reglas `E, F, W, I, B, UP` + `ruff format --check`) configurado en `pyproject.toml` con `line-length = 110` para alinearlo con `.flake8`. Al escanear el repositorio salieron **0 avisos** con esta configuración coherente, siguiendo el enfoque del Tema 6.5 de acordar reglas alcanzables antes de convertirlas en puerta bloqueante.
+  3. Crear `.github/CODEOWNERS` asignando `.github/`, `app/cart.py` y `app/main.py` a `@eztlicoatl91`. En modalidad individual se mantuvo `Required approvals = 0` en la regla de `main` para no autobloquear los merges, dejando `CODEOWNERS` validado por GitHub y listo para revisión entre pares.
+- **Un fallo que el pipeline / herramienta detectó y cómo lo leí:** al probar en local la nueva prueba `test_get_cart_returns_items`, `pytest` falló con `AssertionError` (`1 failed, 36 passed`) porque `carts.items(cart_id)` en `app/cart.py` devuelve cada línea enriquecida con `name` y `subtotal`, y la prueba inicial solo esperaba `product_id` y `quantity`. Se ajustó la aserción al contrato real (`cart_id`, `product_id`, `quantity`, `subtotal == 25.0` y presencia de `name`) sin acoplarla al nombre literal del producto.
+- **Retrospectiva del bloque I (semanas 1 a 4):**
+  - **Qué mejoró:** el repositorio pasó de un CI mínimo sin protección a un flujo completo con GitHub Flow, `main` protegida, pipeline paralelo con informes JUnit, compilación única (`paquete-<sha>`), 100 % de cobertura en `app/` y *quality gate* automatizado con Ruff y `CODEOWNERS`.
+  - **Qué duele:** recordar siempre cambiar el *base repository* al fork propio al abrir PRs (GitHub propone el repositorio padre por defecto) y trabajar en modalidad individual, lo que reduce la revisión cruzada real por otra persona.
+  - **Qué sigue (bloque II):** llevar el pipeline a Jenkins (Semana 5), publicar imagen Docker inmutable en GHCR y configurar GitLab CI (Semana 6), y automatizar despliegues a nube con staging, aprobaciones y rollback (Semana 7).
+- **Reflexión (Tema 6):**
+  - *¿Debe fusionarse un PR que pasa las pruebas pero baja la cobertura?* **A favor:** ante un *hotfix* crítico en producción, puede convenir fusionar para restaurar el servicio rápido y abrir de inmediato una tarea para reponer las pruebas. **En contra:** normalizar excepciones degrada el *quality gate* y deja lógica nueva sin protección ante regresiones; por defecto el PR debe bloquearse hasta cubrir el código nuevo.
+  - *Métrica fácil de "engañar":* la cobertura de líneas (se puede alcanzar 100 % ejecutando rutas con pruebas sin aserciones útiles), generando una falsa sensación de calidad mientras se cuelan errores de negocio.
 
 ## Semana 5
 
