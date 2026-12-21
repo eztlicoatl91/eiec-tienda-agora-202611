@@ -18,10 +18,10 @@ Evaluación inicial según el modelo de madurez de [docs/proyecto/rubrica-format
 
 | Dimensión | Nivel sem 1 | Nivel sem 4 | Nivel sem 8 | Evidencia |
 |---|---|---|---|---|
-| Construcción e integración | 0 (Repetible) | 1 (Consistente) |  | Sem 1: `Makefile`, `Dockerfile` y CI mínimo sin protección en `main`. Sem 4: `main` protegida (exige PR y `commit-stage`, bloquea *force push*) y CI paralelo (`lint` → `unit`/`api` → `commit-stage`) con feedback < 2 min (`#2`, `#4`, `#7`). |
+| Construcción e integración | 0 (Repetible) | 1 (Consistente) |  | Sem 1: `Makefile`, `Dockerfile` y CI mínimo sin protección en `main`. Sem 4: `main` protegida (exige PR y checks obligatorios `commit-stage` + `coverage-gate`, bloquea *force push*) y CI paralelo (`lint` → `unit`/`api` → `commit-stage`) con feedback < 2 min (`#2`, `#4`, `#7`, `#9`). |
 | Entornos y despliegue | -1 (Regresivo) | -1 (Regresivo) |  | Sin cambios en Bloque I: aún no existe despliegue automatizado ni entornos de staging/producción activos; la API solo se levanta localmente (se aborda en Bloque II). |
 | Gestión de versiones | 0 (Repetible) | 1 (Consistente) |  | Sem 1: `APP_VERSION` y `GIT_SHA` manuales sin artefacto por commit. Sem 4: compilación única en CI generando artefacto `paquete-<sha>` (`agora-<sha>.zip`) trazable a cada commit (`#4`, `#7`). |
-| Pruebas | 1 (Consistente) | 2 (Gestionado cuantitativamente) |  | Sem 1: 30 pruebas automáticas sin *quality gates*. Sem 4: 37 pruebas (`unit` + `api` en paralelo) con informes JUnit en `$GITHUB_STEP_SUMMARY` y *quality gate* activo en PR (cobertura ≥ 95 %, actualmente 100 % en `app/`, + Ruff estricto; `#6`, `#7`, `#9`). |
+| Pruebas | 1 (Consistente) | 2 (Gestionado cuantitativamente) |  | Sem 1: 30 pruebas automáticas sin *quality gates*. Sem 4: 37 pruebas (`unit` + `api` en paralelo) con informes JUnit en `$GITHUB_STEP_SUMMARY`, *quality gate* obligatorio en `main` (`coverage-gate`: cobertura ≥ 95 %, actualmente 100 % en `app/`, + Ruff estricto) y análisis continuo en SonarQube Cloud (`#6`, `#7`, `#9`). |
 | Configuración y datos | 0 (Repetible) | 0 (Repetible) |  | Sin cambios en Bloque I: `app/config.py` lee `APP_ENV` y `FEATURE_*` del entorno local y el estado sigue en memoria (`CartStore`); gestión de secretos y entornos reales queda para Bloque II. |
 
 ---
@@ -77,20 +77,23 @@ Evaluación inicial según el modelo de madurez de [docs/proyecto/rubrica-format
 
 ## Semana 4 · Retrospectiva del bloque I
 
-### Semana 4 · 2026-12-15
-- **Nivel alcanzado:** intermedio (`Quality gate` con umbral de cobertura, cobertura de `app/main.py` al 100 %, `.github/CODEOWNERS` y Ruff en `pyproject.toml`)
+### Semana 4 · 2026-12-15 (actualizado 2026-12-21)
+- **Nivel alcanzado:** avanzado (`Quality gate` obligatorio en `main` con cobertura al 100 %, `.github/CODEOWNERS`, Ruff en `pyproject.toml` y análisis en **SonarQube Cloud** vía GitHub Actions)
 - **PR quality gate, pruebas, CODEOWNERS y Ruff:** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/pull/9
 - **Workflow `Quality gate` (ejecuciones y tabla de cobertura):** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/actions/workflows/quality.yml
+- **Panel de SonarQube Cloud:** https://sonarcloud.io/project/overview?id=eztlicoatl91_eiec-tienda-agora-202611
+- **Protección de `main` actualizada:** https://github.com/eztlicoatl91/eiec-tienda-agora-202611/settings/rules (`commit-stage` y `coverage-gate` como *required status checks*)
 - **Cobertura antes y después:**
   - **Antes:** `app/main.py` al **88 %** (7 líneas sin cubrir a propósito: `70`, `82–85` y `105–106`) y **95 % total** (`126/133` sentencias, 33 pruebas).
-  - **Después:** `app/main.py` al **100 %** y **100 % total** (`133/133` sentencias, 37 pruebas) tras agregar en `tests/api/test_api.py` las pruebas `test_product_detail_returns_product_when_found`, `test_get_cart_returns_items`, `test_get_missing_cart_returns_404` y `test_get_total_for_missing_cart_returns_404`.
+  - **Después:** `app/main.py` al **100 %** y **100 % total** (`134/134` sentencias en CI, 37 pruebas) tras agregar en `tests/api/test_api.py` las pruebas `test_product_detail_returns_product_when_found`, `test_get_cart_returns_items`, `test_get_missing_cart_returns_404` y `test_get_total_for_missing_cart_returns_404`.
 - **Decisiones técnicas de la semana:**
   1. Fijar `COVERAGE_MIN: "95"` en `.github/workflows/quality.yml` (en lugar del `90` por defecto de la plantilla o un `100` rígido): eleva el listón tras llegar al 100 % sin volver frágil el pipeline ante código defensivo futuro.
   2. Incorporar **Ruff** (`ruff==0.17.7`, reglas `E, F, W, I, B, UP` + `ruff format --check`) configurado en `pyproject.toml` con `line-length = 110` para alinearlo con `.flake8`. Al escanear el repositorio salieron **0 avisos** con esta configuración coherente, siguiendo el enfoque del Tema 6.5 de acordar reglas alcanzables antes de convertirlas en puerta bloqueante.
   3. Crear `.github/CODEOWNERS` asignando `.github/`, `app/cart.py` y `app/main.py` a `@eztlicoatl91`. En modalidad individual se mantuvo `Required approvals = 0` en la regla de `main` para no autobloquear los merges, dejando `CODEOWNERS` validado por GitHub y listo para revisión entre pares.
-- **Un fallo que el pipeline / herramienta detectó y cómo lo leí:** al probar en local la nueva prueba `test_get_cart_returns_items`, `pytest` falló con `AssertionError` (`1 failed, 36 passed`) porque `carts.items(cart_id)` en `app/cart.py` devuelve cada línea enriquecida con `name` y `subtotal`, y la prueba inicial solo esperaba `product_id` y `quantity`. Se ajustó la aserción al contrato real (`cart_id`, `product_id`, `quantity`, `subtotal == 25.0` y presencia de `name`) sin acoplarla al nombre literal del producto.
+  4. Integrar **SonarQube Cloud** (plan gratuito para repositorios públicos) completando `sonar-project.properties` (`sonar.organization=eztlicoatl91`, `sonar.projectKey=eztlicoatl91_eiec-tienda-agora-202611`), guardando `SONAR_TOKEN` en *Actions secrets*, desactivando *Automatic Analysis* para evitar conflictos con el escáner CI, añadiendo `push: branches: [main]` en `quality.yml` y sumando `coverage-gate` al ruleset de `main`.
+- **Un fallo que el pipeline / herramienta detectó y cómo lo leí:** al probar en local la nueva prueba `test_get_cart_returns_items`, `pytest` falló con `AssertionError` (`1 failed, 36 passed`) porque `carts.items(cart_id)` en `app/cart.py` devuelve cada línea enriquecida con `name` y `subtotal`, y la prueba inicial solo esperaba `product_id` y `quantity`. Se ajustó la aserción al contrato real (`cart_id`, `product_id`, `quantity`, `subtotal == 25.0` y presencia de `name`) sin acoplarla al nombre literal del producto. Además, en la configuración inicial de SonarQube Cloud el dashboard mostraba 1.2k líneas sin cobertura por tener activo *Automatic Analysis*; al desactivarlo y ejecutar el análisis desde GitHub Actions con `coverage.xml`, pasó a analizar correctamente `app/` con la cobertura real.
 - **Retrospectiva del bloque I (semanas 1 a 4):**
-  - **Qué mejoró:** el repositorio pasó de un CI mínimo sin protección a un flujo completo con GitHub Flow, `main` protegida, pipeline paralelo con informes JUnit, compilación única (`paquete-<sha>`), 100 % de cobertura en `app/` y *quality gate* automatizado con Ruff y `CODEOWNERS`.
+  - **Qué mejoró:** el repositorio pasó de un CI mínimo sin protección a un flujo completo con GitHub Flow, `main` protegida (`commit-stage` + `coverage-gate`), pipeline paralelo con informes JUnit, compilación única (`paquete-<sha>`), 100 % de cobertura en `app/`, *quality gate* con Ruff, `CODEOWNERS` y análisis estático continuo en SonarQube Cloud.
   - **Qué duele:** recordar siempre cambiar el *base repository* al fork propio al abrir PRs (GitHub propone el repositorio padre por defecto) y trabajar en modalidad individual, lo que reduce la revisión cruzada real por otra persona.
   - **Qué sigue (bloque II):** llevar el pipeline a Jenkins (Semana 5), publicar imagen Docker inmutable en GHCR y configurar GitLab CI (Semana 6), y automatizar despliegues a nube con staging, aprobaciones y rollback (Semana 7).
 - **Reflexión (Tema 6):**
